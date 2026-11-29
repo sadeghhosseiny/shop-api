@@ -265,3 +265,6 @@ D:\project\ShopApi\bin\Debug\net10.0\dotnet-tools.json
 C:\projects\shop-api\bin\Debug\net10.0\Swashbuckle.AspNetCore.Swagger.dll
 C:\projects\shop-api\bin\Debug\net10.0\Swashbuckle.AspNetCore.SwaggerGen.dll
 C:\projects\shop-api\bin\Debug\net10.0\Swashbuckle.AspNetCore.SwaggerUI.dll
+C:\projects\shop-api\bin\Debug\net10.0\Microsoft.Extensions.Caching.StackExchangeRedis.dll
+C:\projects\shop-api\bin\Debug\net10.0\Pipelines.Sockets.Unofficial.dll
+C:\projects\shop-api\bin\Debug\net10.0\StackExchange.Redis.dll

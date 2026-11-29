@@ -7,7 +7,6 @@ public class Product
   public decimal Price { get; set; }
   public int Stock { get; set; } // موجودی انبار
 
-  // کلید خارجی برای ارتباط با Category
   public int CategoryId { get; set; }
   public Category Category { get; set; } = null!;
 
