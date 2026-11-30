@@ -7,10 +7,12 @@ namespace ShopApi.Services;
 public class OrderService : IOrderService
 {
   private readonly AppDbContext _context;
+  private readonly IProductSearchService _searchService;
 
-  public OrderService(AppDbContext context)
+  public OrderService(AppDbContext context, IProductSearchService searchService)
   {
     _context = context;
+    _searchService = searchService;
   }
 
   public async Task<IEnumerable<Order>?> GetUserOrders(int userId)
@@ -40,14 +42,38 @@ public class OrderService : IOrderService
   public async Task<Order?> DeleteOrderAsync(int orderId)
   {
     var order = await _context.Orders
-     .FirstOrDefaultAsync(o => o.Id == orderId);
+        .Include(o => o.OrderItems)
+        .FirstOrDefaultAsync(o => o.Id == orderId);
 
     if (order == null)
       return null;
 
-    _context.Orders.Remove(order);
+    var affectedProductIds = order.OrderItems.Select(i => i.ProductId).Distinct().ToList();
 
+    foreach (var item in order.OrderItems)
+    {
+      var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == item.ProductId);
+      if (product != null)
+      {
+        product.Stock += item.Quantity;
+      }
+    }
+
+    _context.Orders.Remove(order);
     await _context.SaveChangesAsync();
+
+    foreach (var productId in affectedProductIds)
+    {
+      var product = await _context.Products
+          .AsNoTracking()
+          .Include(p => p.Category)
+          .FirstOrDefaultAsync(p => p.Id == productId);
+
+      if (product != null)
+      {
+        await _searchService.UpsertProductAsync(product);
+      }
+    }
 
     return order;
   }
@@ -57,14 +83,30 @@ public class OrderService : IOrderService
     var order = await _context.Orders.FirstOrDefaultAsync(o => o.Id == orderId);
     if (order == null)
     {
-        throw new KeyNotFoundException($"Order with ID {orderId} was not found.");
+      throw new KeyNotFoundException($"Order with ID {orderId} was not found.");
     }
 
+    var product = await _context.Products
+        .Include(p => p.Category)
+        .FirstOrDefaultAsync(p => p.Id == item.ProductId);
+
+    if (product == null)
+    {
+      throw new KeyNotFoundException($"Product with ID {item.ProductId} was not found.");
+    }
+
+    if (product.Stock < item.Quantity)
+    {
+      throw new InvalidOperationException($"Insufficient stock for product ID {item.ProductId}.");
+    }
+
+    product.Stock -= item.Quantity;
     item.OrderId = orderId;
 
     await _context.OrderItems.AddAsync(item);
-
     await _context.SaveChangesAsync();
+
+    await _searchService.UpsertProductAsync(product);
 
     return item;
   }

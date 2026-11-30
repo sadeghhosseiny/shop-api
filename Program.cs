@@ -4,6 +4,7 @@ using ShopApi.Services;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Meilisearch;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -22,6 +23,12 @@ builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+
+var meiliUrl = builder.Configuration["Meilisearch:Url"] ?? "http://127.0.0.1:7700";
+var meiliKey = builder.Configuration["Meilisearch:ApiKey"];
+
+builder.Services.AddSingleton(new MeilisearchClient(meiliUrl, meiliKey));
+builder.Services.AddScoped<IProductSearchService, ProductSearchService>();
 
 // Redis
 builder.Services.AddStackExchangeRedisCache(options =>
@@ -52,6 +59,12 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var searchService = scope.ServiceProvider.GetRequiredService<IProductSearchService>();
+    await searchService.EnsureIndexConfiguredAsync();
+}
 
 // Configure HTTP pipeline
 if (app.Environment.IsDevelopment())
