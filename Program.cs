@@ -5,6 +5,9 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Meilisearch;
+using Microsoft.Extensions.Options;
+using MongoDB.Driver;
+using ShopApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -37,6 +40,25 @@ builder.Services.AddStackExchangeRedisCache(options =>
   options.InstanceName = "ShopApi_";
 });
 
+// Mongo
+builder.Services.Configure<MongoDbSettings>(
+    builder.Configuration.GetSection("MongoDb"));
+
+builder.Services.AddSingleton<IMongoClient>(sp =>
+{
+var settings = sp.GetRequiredService<IOptions<MongoDbSettings>>().Value;
+return new MongoClient(settings.ConnectionString);
+});
+
+builder.Services.AddSingleton<IMongoCollection<ProductReview>>(sp =>
+{
+  var settings = sp.GetRequiredService<IOptions<MongoDbSettings>>().Value;
+  var client = sp.GetRequiredService<IMongoClient>();
+  var database = client.GetDatabase(settings.DatabaseName);
+  return database.GetCollection<ProductReview>(settings.ReviewsCollectionName);
+});
+builder.Services.AddScoped<IReviewService, ReviewService>();
+
 // JWT Authentication
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
@@ -62,8 +84,8 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    var searchService = scope.ServiceProvider.GetRequiredService<IProductSearchService>();
-    await searchService.EnsureIndexConfiguredAsync();
+  var searchService = scope.ServiceProvider.GetRequiredService<IProductSearchService>();
+  await searchService.EnsureIndexConfiguredAsync();
 }
 
 // Configure HTTP pipeline
